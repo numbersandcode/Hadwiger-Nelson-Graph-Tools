@@ -4,7 +4,9 @@
 // to the proposed additions after the removals, the candidate is colorable and can be skipped.
 // Otherwise try local search and a bounded exact solve. Defer unresolved cases for a longer test.
 // Recheck a negative decision on a relabeling before using the graph as a new base.
-// These search decisions are separate from proof checking. See README.md for file formats.
+// These search decisions are separate from proof checking. See docs/native.md for the universe format.
+// For GPU coloring searches, see the CUDA and Metal racers in native/cuda and native/metal.
+// The optional helper called directly by FabGen is the separate CUDA program gpu_colour.
 #include "../fabsolver/engine.hpp"
 
 #include <sys/stat.h>
