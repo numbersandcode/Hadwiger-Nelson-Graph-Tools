@@ -1,4 +1,4 @@
-"""Build FabGen, FabSolver and optionally the local colour-search helpers."""
+"""Build FabGen and FabSolver in bin/ with optional CUDA or Metal coloring tools."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
