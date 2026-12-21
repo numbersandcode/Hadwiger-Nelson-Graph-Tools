@@ -24,6 +24,8 @@ In FabGen’s logs, `refused` means the solver ruled out a colouring with the sp
 
 The native file begins with `FABGEN-UNIVERSE 1`, followed by `k K`, `n N`, `edges M` and M edge pairs. Next come `perms P` and P permutations, each listing the image of every index. The section `bases B` gives each base a name, size and subset of indices. Optional `rows R` and `orows R` sections hold partial colourings for point and orbit omissions. A point row contains the base name, the omitted universe index and a string in **sorted base-index order**. FabGen accepts 2–8 colours and up to 40,000 sites.
 
+The Python pool command writes the positional base as `start`, followed by distinct additional starts as `start2`, `start3` and so on. For example, use `--only=start2` to work on the second graph in a fresh run. Drawings supplied only as point contributors have no entry in `bases`. FabGen can skip equivalent starts under the supplied permutations.
+
 ### Inputs and controls
 
 | Options | Behaviour |

@@ -129,28 +129,50 @@ Produce a deck with one case per vertex deletion. With `--rings`, omit each comp
 ## pool
 
 ```text
-python fab.py pool BASE OUT [--relative FILE ...] [--list FILE] [--ambient TABLE]
+python fab.py pool BASE OUT [--start FILE ...] [--start-list FILE]
+    [--relative FILE ...] [--list FILE] [--ambient TABLE]
     [--directions SEED_GRAPH | --wide] [--rings] [--holes BANK]
     [--keep R [--core C] --incoming W] [--seed S]
 ```
 
 The syntax spans lines for readability. Enter it on one line. The result is a **directory**. Pass `OUT/pool.json` to commands that take a point table. Use OUT itself with `search` and `collect`.
 
+BASE is the first starting graph. Use `--start` to search another drawing in the same pool. For example, these two drawings occupy 534 distinct sites. FabGen tries exchanges on one drawing at a time and can use replacement points from either.
+
+```text
+python fab.py pool tests/data/G440.json pair --start tests/data/G446-01.json
+python fab.py search pair trial --mix --threads 1 --hard 2 --seconds 30
+```
+
+For a larger family, put additional starts in `starts.txt` and drawings that only contribute points in `relatives.txt`. Each list contains one path per nonempty line, relative to the list file. This example grows the union in 546 directions.
+
+```text
+python fab.py pool first.json family --start-list starts.txt --list relatives.txt --wide
+```
+
+The contact set is the union of all starts and contributors. The four neighbours of a new point can come from different drawings. To reuse a fixed set of candidate sites, omit growth and supply the existing point table with `--ambient`. Any starting points outside that table are also included.
+
 | Option | Effect |
 | --- | --- |
-| `--relative FILE` | Add one drawing to the contact set. Repeat the entire option for each additional file. |
-| `--list FILE` | Add drawings listed one per nonempty line, relative to that list's directory. Can accompany `--relative`. |
+| `--start FILE` | Add a starting graph. Repeat for each file. Starts can have different sizes. |
+| `--start-list FILE` | Add starts from a nonempty list after all explicit starts. |
+| `--relative FILE` | Add points to the contact set without starting a search on this drawing. Repeat for each file. |
+| `--list FILE` | Add point contributors from a list. Can accompany `--relative`. |
 | `--directions SEED_GRAPH` | Translate by both orientations of each unit edge of this drawing and their seven rotations. |
 | `--wide` | Use the fixed 546-direction set instead. |
 | `--ambient TABLE` | Retain previous sites after growth. These contribute no extra contacts. |
-| `--rings` | Require a closed base with centre, complete the pool under rotation, and write a rotation permutation. |
-| `--holes BANK` | Import single-point omission rows from `test`. Validate against the ordered parent and reindex to native order. |
-| `--keep R` | Retain R outside orbits in addition to the base. Requires `--rings` and `--incoming`. |
-| `--core C` | Keep the C highest-contact outside orbits, then sample the other R − C without replacement. Default ⌊2R/3⌋. Requires `--keep`. |
+| `--rings` | Require every start to contain the centre and all seven rotations of its points. Complete the pool under rotation and write a rotation permutation. Contributors may be asymmetric. |
+| `--holes BANK` | Import single-point omission rows from `test` for BASE only. Validate against its original ordering and reindex to native order. |
+| `--keep R` | Keep R orbits outside the smallest start, reserving any needed by other starts. Requires `--rings` and `--incoming`. |
+| `--core C` | Of the remaining slots, fill C with the orbits having the most contacts with the union of starts. Sample the rest without replacement. The default is two thirds of the remaining slots, rounded down. Requires `--keep`. |
 | `--incoming W` | Largest allowed incoming width for a trimmed pool, from 1 to min(6,R). The binomial coefficient C(R,W) must be at most 3,000,000. Requires `--keep`. |
 | `--seed S` | Seed for sampling the noncore orbits, default 1. |
 
 Without a direction option no growth is performed. With either direction set, keep new sites reached from at least four distinct members of the contact set. The 40,000-site limit applies before trimming. Keep `pool.fgu`, `pool.json` and `pool-meta.json` together. The latter records input digests, base order and, when applicable, the selected representatives.
+
+For example, if the smallest start has 64 rings and the union of starts has 67, `--keep 10` reserves three rings and selects seven more. A budget smaller than three would discard starting points, so the command rejects it.
+
+Starts with identical coordinates in a different order count once. The first ordering is retained. FabGen names the distinct starts `start`, `start2`, `start3` and so on. For multiple starts, `pool-meta.json` and the collected deck both include a `starts` array with each name, the site indices in input order and the source file digest. The `base` field still describes the first drawing.
 
 ## search
 
@@ -163,7 +185,9 @@ python fab.py search FOLDER OUT [--moves A/B,... | --mix] [--gpu]
 
 The default search exchanges individual points. `--mix` adds same-size moves, limited growth and random exchanges. Use `--moves 5/4,4/4` on a ring pool to request whole-orbit stages, giving the number out first and the number in second. Use no spaces within the list. Allowed widths are 1–8 out and 1–6 in, subject to any smaller incoming budget in the pool.
 
-With `--moves`, the default `--descent` tries whole-orbit deletions first. Use `--no-descent` to start directly with exchanges on an already reduced parent. Both switches require `--moves`. For example, to skip deletions and increase the number of rows per hole, run
+All starts share one run and time budget. FabGen skips starts it can four-colour and may spend the available time on smaller graphs first. The log lists each accepted start. Preparing a pool does not establish chromatic numbers.
+
+With `--moves`, the default `--descent` first tries deleting whole orbits from the union of the accepted starts. Use `--no-descent` to begin directly with exchanges on the individual starts. Both switches require `--moves`. For example, to skip deletions and increase the number of rows per hole, run
 
 ```text
 python fab.py search limited trial --moves 5/4 --no-descent --rows 10 --seconds 600
