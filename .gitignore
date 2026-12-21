@@ -1,4 +1,7 @@
+# Local work directories and compiled tools
 .work/
 bin/
+
+# Python bytecode
 __pycache__/
 *.py[cod]
