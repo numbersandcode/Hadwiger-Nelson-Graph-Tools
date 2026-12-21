@@ -191,6 +191,29 @@ def check_native_input(folder, route, paths, pools, generator):
         require([tuple(deck["sites"][i]) for i in case["ids"]] == result, "relabeling")
 
 
+def check_family(folder, paths, generator):
+    """Start from three 449s, keeping a fourth drawing as a source of points."""
+    a, b, c, donor = [paths[name] for name in ("G449-001", "G449-015", "G449-077", "G456-004")]
+    pool = folder / "three"
+    run("pool", a, pool, "--start", b, "--start", c, "--relative", donor, "--rings",
+        "--wide", "--keep", 24, "--incoming", 2)
+    table = points(pool / "pool.json")
+    meta = read(pool / "pool-meta.json")
+    starts = [points(path) for path in (a, b, c)]
+    reserved = (len(set().union(*starts)) - 449) // 7
+    require(len(table) == 449 + 7 * 24 and close(table) == set(table), "trimmed ring family")
+    require(meta["reserved"] == reserved and len(meta["selected"]) == 24 - reserved, "ring budget")
+    for entry, expected in zip(meta["starts"], starts, strict=True):
+        require([table[i] for i in entry["ids"]] == expected, "start changed after trimming")
+    if generator:
+        out = folder / "family-run"
+        run("search", pool, out, "--moves", "2/1,1/1", "--no-descent", "--seconds", 2, "--hard", 1)
+        log = (out / "gen.log").read_text(errors="replace")
+        for name in ("start", "start2", "start3"):
+            require(f"base {name}: 449 vertices," in log, "missing starting graph " + name)
+    print("PASS three 449 starting graphs in a shared ring pool", flush=True)
+
+
 def check_generator(folder, limited):
     # Test the real pool and stop/checkpoint path. The number of completed moves
     # depends on the machine, so the test sets no minimum generation rate.
@@ -263,6 +286,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="Fab replay ") as tmp:
         folder = Path(tmp)
         paths = replay_moves(folder, route["steps"], args.all_pairs)
+        check_family(folder, paths, args.generator)
         pools = grow_pools(folder, route["layers"])
         check_native_input(folder, route, paths, pools, args.generator)
         if args.solve_446:

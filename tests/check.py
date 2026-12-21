@@ -44,6 +44,43 @@ def check_native_bank(folder):
     print("PASS native word banks, escaped digits and inconsistent rows", flush=True)
 
 
+def check_starting_graphs(folder, run):
+    """Both real starts must reach FabGen, with the omission bank on G440 alone."""
+    data = ROOT / "tests/data"
+    a, b = data / "G440.json", data / "G446-01.json"
+    inputs = folder / "inputs"
+    inputs.mkdir()
+    (inputs / "second graph.json").write_bytes(b.read_bytes())
+    (inputs / "repeat.json").write_text(json.dumps(points(a)[::-1]))
+    (inputs / "starts.txt").write_text("\nrepeat.json\nsecond graph.json\n", encoding="utf-8-sig")
+    bank = dict(source=digest(a), colourings=(data / "G440.txt").read_text().splitlines())
+    (folder / "bank.json").write_text(json.dumps(bank))
+    run("pool", a, "family", "--start-list", "inputs/starts.txt", "--holes", "bank.json")
+    pool = folder / "family"
+    table = points(pool / "pool.json")
+    require(len(table) == 534 and set(table) == set(points(a)) | set(points(b)), "start union")
+    starts = read(pool / "pool-meta.json")["starts"]
+    require([s["name"] for s in starts] == ["start", "start2"], "duplicate or missing start")
+    for source, entry in zip((a, b), starts, strict=True):
+        require([table[i] for i in entry["ids"]] == points(source), "wrong starting order")
+        require(entry["sha256"] == digest(source), "wrong starting file")
+    run("search", "family", "paired", "--threads", 1, "--seconds", 2, "--hard", 1)
+    log = (folder / "paired/gen.log").read_text(errors="replace")
+    require("base start: 440 vertices, 2099 edges; rows given 440, accepted 440" in log, "first bank")
+    require("base start2: 446 vertices, 2184 edges; rows given 0, accepted 0" in log, "second base")
+    require(read(folder / "paired/deck.json")["starts"] == starts, "missing starts in deck")
+    run("pool", a, "donors", "--relative", b, "--holes", "bank.json")
+    require(points(folder / "donors/pool.json") == table, "contributor changed sites")
+    require("bases 1" in (folder / "donors/pool.fgu").read_text().splitlines(), "extra base")
+    run("collect", "donors", "paired", "wrong.json", reject=True)
+    (inputs / "empty.txt").write_text("\n")
+    run("pool", a, "invalid", "--start-list", "inputs/empty.txt", reject=True)
+    run("pool", b, "invalid", "--start", a, "--holes", "bank.json", reject=True)
+    run("pool", a, "invalid", "--start", b, "--start", "missing.json", reject=True)
+    require(not (folder / "invalid").exists(), "partial family")
+    print("PASS two starting graphs, contributor, deduplication, omission bank and export", flush=True)
+
+
 def check_cuda_helper(folder):
     """Check the generator's separate GPU helper on the complete graph K5."""
     require(guard(), "CUDA temperature check")
@@ -93,6 +130,7 @@ def main():
                 raise RuntimeError(str(argv) + " " + text[-550:])
             return text
 
+        check_starting_graphs(d, run)
         galan = ROOT / "examples/galan640.json"
         shukla = ROOT / "examples/shukla557.json"
         require("640 edges 3150" in run("info", galan), "Galán input")
@@ -120,6 +158,17 @@ def main():
             next(i for i, v in enumerate(g) if any(v)),
         )
         require(len(points(d / "step.json")) == 610, "individual ring removal")
+        # Adding this larger start uses the last free ring in a one-ring budget.
+        run("pool", "step.json", "exact", "--start", "base.json", "--rings",
+            "--ambient", "seven.json", "--keep", 1, "--incoming", 1)
+        require(set(points(d / "exact/pool.json")) == set(map(tuple, g)), "trim lost part of a start")
+        for extra, flags in [
+            (galan, []),
+            ("seven.json", ["--keep", 1, "--incoming", 1]),
+            ("base.json", ["--keep", 1, "--incoming", 1, "--core", 1]),
+        ]:
+            run("pool", "step.json", "invalid", "--start", extra, "--rings", *flags, reject=True)
+        require(not (d / "invalid").exists(), "invalid ring starts created output")
         run(
             "pool",
             "base.json",
