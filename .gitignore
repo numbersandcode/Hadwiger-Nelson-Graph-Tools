@@ -1,0 +1,4 @@
+.work/
+bin/
+__pycache__/
+*.py[cod]
