@@ -77,17 +77,15 @@ def collect(folder, run, target):
         cases.append(
             dict(name=f.stem, ids=ids, selection=str(f.relative_to(run)), selection_sha256=digest(f))
         )
-    save_deck(
-        target,
-        dict(
-            sites=table,
-            cases=cases,
-            base=meta["base"],
-            base_sha256=meta["sources"][meta["options"]["base"]],
-        ),
-        folder / "pool.json",
-        record,
+    deck = dict(
+        sites=table,
+        cases=cases,
+        base=meta["base"],
+        base_sha256=meta["sources"][meta["options"]["base"]],
     )
+    if "starts" in meta:
+        deck["starts"] = meta["starts"]
+    save_deck(target, deck, folder / "pool.json", record)
 
 
 def five(out, g, e, threads, seed, limit, negative=True):

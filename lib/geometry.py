@@ -98,24 +98,28 @@ def relabel(selected, source):
     return [idx[p] for p in selected]
 
 
-def trim(own, table, count, core, seed, width):
+def trim(own, table, count, core, seed, width, reserved=0):
     require(
         1 <= width <= 6 and width <= count and math.comb(count, width) <= 3_000_000,
         "choose a smaller ring sample for this width",
     )
+    # The smallest start has the most outside rings. Some already belong
+    # to other starts and must survive sampling.
+    free = count - reserved
+    require(free >= 0, f"--keep must be at least {reserved} to retain all starting graphs")
     if core is None:
-        core = count * 2 // 3
-    require(0 <= core <= count, "invalid fixed core")
+        core = free * 2 // 3
+    require(0 <= core <= free, f"--core must be between 0 and {free}")
     contact = dict.fromkeys(table, 0)
     for i, j in edges(table):
         contact[table[i]] += table[j] in own
         contact[table[j]] += table[i] in own
     rings = [p for p in sorted(set(table) - own) if p != ZERO and p == min(close([p]))]
-    require(count <= len(rings), "too few outside rings")
+    require(free <= len(rings), "too few outside rings")
     rings.sort(key=lambda p: (-contact[p], p))
-    chosen = rings[:core] + random.Random(seed).sample(rings[core:], count - core)
+    chosen = rings[:core] + random.Random(seed).sample(rings[core:], free - core)
     return sorted(own | close(chosen)), dict(
-        core=core, selected=chosen, available=len(rings), combinations=math.comb(count, width)
+        core=core, selected=chosen, available=reserved + len(rings), combinations=math.comb(count, width)
     )
 
 
@@ -139,9 +143,27 @@ def omissions_bank(path, base):
     return bank
 
 
+def starting_drawings(paths, rings):
+    """Keep the first ordering of each distinct point set."""
+    seen = set()
+    starts = []
+    for path in paths:
+        drawing = points(path)
+        key = frozenset(drawing)
+        if key in seen:
+            continue
+        if rings:
+            require(ZERO in key and key == close(key),
+                    f"--rings needs a closed starting graph with the origin: {path}")
+        seen.add(key)
+        starts.append((path, drawing))
+    return starts
+
+
 def pool(args):
-    base = points(args.base)
-    own = set(base)
+    starts = starting_drawings([args.base, *args.start], args.rings)
+    base = starts[0][1]
+    own = set().union(*(drawing for _, drawing in starts))
     members = own.copy()
     for f in args.relative:
         members.update(points(f))
@@ -158,14 +180,17 @@ def pool(args):
         sites = members
     sites |= ambient
     if args.rings:
-        require(own == close(own) and ZERO in own, "use overlay or peel before whole-ring search")
         sites = close(sites)
     require(len(sites) <= 40000, "pool too large")
     table = sorted(sites)
     detail = {}
     if args.keep is not None:
         require(args.rings and args.incoming, "--keep needs --rings and --incoming")
-        table, detail = trim(own, table, args.keep, args.core, args.seed, args.incoming)
+        smallest = min(len(drawing) for _, drawing in starts)
+        reserved = (len(own) - smallest) // 7
+        table, detail = trim(own, table, args.keep, args.core, args.seed, args.incoming, reserved)
+        if len(starts) > 1:
+            detail["reserved"] = reserved
     else:
         require(args.core is None and args.incoming is None, "--core and --incoming require --keep")
     validate_sites(table)
@@ -175,7 +200,19 @@ def pool(args):
     lines.append("perms " + str(int(args.rings)))
     if args.rings:
         lines.append(" ".join(map(str, relabel(rotate(table), table))))
-    lines += ["bases 1", f"start {len(base)} " + " ".join(map(str, relabel(base, table)))]
+    files = [args.base, *args.start, *args.relative, args.start_list, args.list,
+             args.ambient, args.directions, args.holes]
+    sources = {f: digest(f) for f in dict.fromkeys(files) if f}
+    index = {site: i for i, site in enumerate(table)}
+    lines.append(f"bases {len(starts)}")
+    records = []
+    for i, (path, drawing) in enumerate(starts, 1):
+        name = "start" if i == 1 else f"start{i}"
+        ids = [index[p] for p in drawing]
+        lines.append(f"{name} {len(ids)} " + " ".join(map(str, ids)))
+        records.append(dict(name=name, ids=ids, sha256=sources[path]))
+    if len(records) > 1:
+        detail["starts"] = records
     rows = []
     if args.holes:
         bank = omissions_bank(args.holes, args.base)
@@ -187,19 +224,19 @@ def pool(args):
     out.mkdir()
     jsonout(out / "pool.json", table)
     writelines(out / "pool.fgu", lines)
-    sources = [args.base, *args.relative, *[f for f in (args.ambient, args.directions, args.holes) if f]]
     jsonout(
         out / "pool-meta.json",
         dict(
             options=vars(args),
-            sources={f: digest(f) for f in sources},
+            sources=sources,
             fgu=digest(out / "pool.fgu"),
             sites=digest(out / "pool.json"),
             base=base,
             **detail,
         ),
     )
-    print(len(base), "base,", len(table), "sites,", len(e), "edges,", len(rows), "hole rows")
+    summary = f"{len(base)} base," if len(starts) == 1 else f"{len(starts)} starts,"
+    print(summary, len(table), "sites,", len(e), "edges,", len(rows), "hole rows")
 
 
 def point_peel(g, sizes, seed):
