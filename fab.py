@@ -81,18 +81,21 @@ def build_parser():
         "--style", choices=["support", "degree", "shuffle", "points"], default="degree",
         help="deletion rule",
     )
-    p = command("pool", "Create a native universe from one base and optional relatives.", "base", "out")
+    p = command("pool", "Prepare one site table for one or more starting graphs.", "base", "out")
     seed(p)
-    p.add_argument("--relative", action="append", default=[], help="additional drawing, repeatable")
-    p.add_argument("--list", help="one additional drawing per line, relative to this list")
+    p.add_argument("--start", action="append", default=[], metavar="FILE",
+                   help="additional starting graph, repeatable")
+    p.add_argument("--start-list", help="list of additional starts, paths relative to the list")
+    p.add_argument("--relative", action="append", default=[], help="contribute points only, repeatable")
+    p.add_argument("--list", help="point contributors only, paths relative to the list")
     p.add_argument("--ambient", help="retain these pool sites without counting them for growth")
     d = p.add_mutually_exclusive_group()
     d.add_argument("--directions", help="grow by the rotated unit directions of this seed")
     d.add_argument("--wide", action="store_true", help="grow with 546 module directions")
-    p.add_argument("--rings", action="store_true", help="require a closed base and complete the pool")
-    p.add_argument("--holes", help="single-vertex holes.json from an omission test")
-    p.add_argument("--keep", type=int, help="retain this many outside rings")
-    p.add_argument("--core", type=int, help="high-contact rings to keep fixed, normally two thirds of --keep")
+    p.add_argument("--rings", action="store_true", help="require symmetric starts and complete the pool")
+    p.add_argument("--holes", help="single-vertex omissions for the positional base only")
+    p.add_argument("--keep", type=int, help="outside ring budget for the smallest starting graph")
+    p.add_argument("--core", type=int, help="high-contact rings to fix after reserving all starts")
     p.add_argument("--incoming", type=int, help="largest incoming width for --keep, 1 to 6")
     p = command("search", "Run FabGen and export finds and deferred cases.", "folder", "out")
     budget(p, generator=True)
@@ -281,14 +284,19 @@ def do_omit(args):
     save_deck(args.out, omissions(points(args.base), args.rings), args.base, vars(args))
 
 
+def listed_drawings(path):
+    p = Path(path)
+    lines = p.read_text(encoding="utf-8-sig").splitlines()
+    return [str(p.parent / line.strip()) for line in lines if line.strip()]
+
+
 def do_pool(args):
+    if args.start_list:
+        extra = listed_drawings(args.start_list)
+        require(extra, "empty start list")
+        args.start.extend(extra)
     if args.list:
-        p = Path(args.list)
-        args.relative.extend(
-            str(p.parent / s.strip())
-            for s in p.read_text(encoding="utf-8-sig").splitlines()
-            if s.strip()
-        )
+        args.relative.extend(listed_drawings(args.list))
     pool(args)
 
 
