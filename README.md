@@ -34,4 +34,10 @@ python tests/run.py
 
 [Exact coordinates](docs/algebra.md) · [Native programs](docs/native.md) · [Tests](tests/README.md) · [MIT License](LICENSE)
 
+## Data attribution
+
+[`examples/shukla557.json`](examples/shukla557.json) — [Chandan Shukla’s 557-vertex graph][shukla557], licensed under [CC BY 4.0][cc-by-4.0]. Coordinates reformatted for these tools.
+
 [mathworld]: https://mathworld.wolfram.com/Hadwiger-NelsonProblem.html
+[shukla557]: https://doi.org/10.5281/zenodo.23841693
+[cc-by-4.0]: https://creativecommons.org/licenses/by/4.0/
