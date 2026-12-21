@@ -54,7 +54,7 @@ def check_python():
         total += check_options(name, expected, doc)
     build_flags = set(re.findall(r'add_argument\("--([a-z-]+)', source("build.py")))
     total += check_options("Build", build_flags, doc)
-    for line in source("README.md").splitlines():
+    for line in (source("README.md") + "\n" + section(doc, "Installation check")).splitlines():
         if line.startswith("python fab.py "):
             parser.parse_args(shlex.split(line)[2:])
     print("PASS", len(commands), "commands and", total, "Python option entries", flush=True)
@@ -78,8 +78,10 @@ def check_native():
 
 
 def check_example():
-    drawing = re.search(r"```json\n(.*?)\n```", source("docs/commands.md"), re.S).group(1)
-    text = section(source("README.md"), "A short example")
+    manual = source("docs/commands.md")
+    formats = section(manual, "Drawing and deck formats")
+    drawing = re.search(r"```json\n(.*?)\n```", formats, re.S).group(1)
+    text = section(manual, "Installation check")
     commands = [shlex.split(line) for line in text.splitlines() if line.startswith("python fab.py ")]
     require(len(commands) == 4, "incomplete tutorial")
     with tempfile.TemporaryDirectory(prefix="Fab example ") as tmp:
