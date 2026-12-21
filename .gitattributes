@@ -1,1 +1,2 @@
+# Keep text files identical across Windows, Linux and macOS checkouts.
 * text=auto eol=lf
