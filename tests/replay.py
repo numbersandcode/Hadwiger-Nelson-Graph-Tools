@@ -69,6 +69,7 @@ def check_graph(folder, record, sites, independent):
 
 
 def peel_levels(folder):
+    """Impose sevenfold symmetry before removing whole orbits of seven points."""
     current = SEED
     for style, seed, sizes in [
         ("support", 11, [638, 617]), ("degree", 909, [568]),
@@ -77,6 +78,14 @@ def peel_levels(folder):
         path = folder / f"peel-{seed}.json"
         run("peel", current, path, "--style", style, "--seed", seed, "--sizes", *sizes)
         deck = read(path)
+        if current == SEED:
+            # The support rule needs the original 640 points. The peel command
+            # combines their seven rotations internally before the first removal.
+            original = points(SEED)
+            sites = [tuple(p) for p in deck["sites"]]
+            require(len(original) == 640 and len(sites) == 1520 and set(sites) == close(original),
+                    "expected the seven rotations of the 640-point drawing")
+            print("PASS sevenfold symmetry: 640 input points, 1520 distinct sites before peeling", flush=True)
         for case, n in zip(deck["cases"], sizes, strict=True):
             sites = [tuple(deck["sites"][i]) for i in case["ids"]]
             require(len(sites) == n, "peel order")
@@ -97,6 +106,7 @@ def replay_moves(folder, steps, independent):
             moved = folder / (name + "-move.json")
             args = ["move", parent, moved, "--remove", *record["remove"]]
             incoming = [tuple(x) for x in record["add"]]
+            # At 449 vertices each branch switches from whole orbits to individual deletions.
             if record["rings"]:
                 args.append("--rings")
             if incoming:

@@ -40,11 +40,19 @@ The C++20 joiner also produced the same binary proof on all three systems for a 
 
 The formula tests enumerate all Boolean assignments for three two-colour examples. They also compare the formula with direct enumeration on all 64 labelled four-vertex graphs for each of two, three and four colours. A separate test compares exact edges on a mixed point set before and after translation and seven rotations. Tests of the external solver and checker protocol use controlled responses, including failed statuses and file changes. They do not require external executables. The K₅ test runs the actual built-in proof generator and checker.
 
-The CUDA and Metal test commands require the corresponding accelerator build. Each checks malformed seed files and the best conflict count on K₅ with 2,048 walkers. To check the geometric reconstruction alone, run `python tests/replay.py --all-pairs`. This needs only Python. The independent distance check multiplies the difference polynomial by its conjugate modulo x²¹ − 1. A separate test for vanishing at ζ uses the 3 by 7 grid of coefficient indices. This checks every one of the 99,235 pairs in each final drawing without using the production modular filter.
+The CUDA and Metal test commands require the corresponding accelerator build. Each checks malformed seed files and the best conflict count on K₅ with 2,048 walkers.
 
 ## The Galán sequence
 
-The search on 19 December 2026 yielded 165 saved drawings on 449 vertices with sevenfold symmetry. The three 446-vertex drawings below represent two abstract graphs. The replay follows selected branches from the 640-point starting set and compares the resulting drawings by their exact coordinates. It does not test graph isomorphism.
+Run `python tests/replay.py --all-pairs` from the repository root with Python 3.11 or later. This check needs only the standard library. It reconstructs selected paths using saved seeds and moves. A fresh search may follow a different path.
+
+The first `peel --style support` command imposes sevenfold rotational symmetry automatically. It combines the [640 starting points](../examples/galan640.json) with six copies rotated about the origin in steps of 2π/7. The script checks all 1,520 distinct sites before the first removal. Use the original 640 points as input because the support rule counts how many points of each orbit were present in that drawing.
+
+The search keeps the centre fixed and removes or exchanges whole orbits of seven points. The replay uses `move --rings` for these exchanges. Once each branch reaches its chosen 449-vertex drawing, the script omits `--rings` to allow individual point deletions. The symmetry constraint applies only to the point set. Colourings remain unrestricted.
+
+The search on 19 December 2026 yielded 165 saved drawings on 449 vertices with sevenfold symmetry. The three 446-vertex drawings below represent two abstract graphs. The replay compares exact coordinates. It does not test graph isomorphism.
+
+The independent distance check multiplies the difference polynomial by its conjugate modulo x²¹ − 1. A separate test for vanishing at ζ uses the 3 by 7 grid of coefficient indices. This checks every one of the 99,235 pairs in each final drawing without using the production modular filter.
 
 | Drawing | Vertices | Unit edges | Checked single-deletion four-colourings |
 | --- | ---: | ---: | ---: |
