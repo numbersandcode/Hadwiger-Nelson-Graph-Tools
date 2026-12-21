@@ -1,4 +1,4 @@
-"""Exact point and sevenfold searches in Q(zeta_21)/7."""
+"""Search unit-distance graphs by exchanging points or sevenfold orbits, test colorings and verify proofs."""
 
 import argparse
 import math
