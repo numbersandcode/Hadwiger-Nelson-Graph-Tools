@@ -1,6 +1,6 @@
 # Python command reference
 
-[Search tutorial](../README.md) · [Native programs](native.md) · [Reproduction and tests](../tests/README.md)
+[Project overview](../README.md) · [Native programs](native.md) · [Reproduction and tests](../tests/README.md)
 
 Run `python fab.py COMMAND --help` for the syntax of one command. Use the full option names. All indices are zero-based. Names in capitals are arguments you supply. A file argument may be relative or absolute. An output must have a new name in an existing directory. The exception is `certify`, which can also create intermediate directories.
 
@@ -61,6 +61,19 @@ A drawing can be a JSON array of sites or an object with a `points` array. Each 
 The parser also accepts `exact_coordinates`, `points_7x`, `G449_points_7x`, and `vertices` with an `exact7` row per vertex. In the text format the header is `K21 42 12 49 N`, followed by N rows of twelve integers in the 42nd-root basis with denominator 49. A thirteenth integer is ignored. Conversion must give an integral numerator in the denominator-seven convention.
 
 A **deck** is a JSON object with `sites` and `cases`. Each case has a string `name` and a nonempty list of distinct indices `ids`. Within a case, the order of the indices determines the order of its colouring. Optional `warm` strings contain one digit 0–3 per case vertex. They may contain conflicts. A deck can have no cases. The solver reconstructs its edges from the coordinates.
+
+## Installation check
+
+After building the tools, save the [three-point drawing](#drawing-and-deck-formats) as `path.json` in the repository root. Run these commands there with fresh output names.
+
+```text
+python fab.py info path.json
+python fab.py omit path.json drops.json
+python fab.py test drops.json checked-path --hard 2 --seconds 15
+python fab.py pool path.json path-pool --holes checked-path/holes.json
+```
+
+The first command should report three vertices and two edges. The next two commands generate and test all three single-vertex deletions. The final command imports three partial colourings into `path-pool/pool.fgu`.
 
 ## info
 

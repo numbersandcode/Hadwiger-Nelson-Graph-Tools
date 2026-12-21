@@ -1,6 +1,6 @@
 # Native program reference
 
-[Tutorial](../README.md) · [Python commands](commands.md) · [Tests](../tests/README.md)
+[Project overview](../README.md) · [Python commands](commands.md) · [Tests](../tests/README.md)
 
 Use the Python commands to manage exact drawings, save inputs and check witnesses. The executables in `bin/` also accept graph files directly. The defaults below apply to binaries built with `build.py`. Running FabGen directly can use more threads and a longer time budget than the Python examples.
 
